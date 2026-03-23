@@ -1,0 +1,282 @@
+# OpenClaw 演示动量策略配置
+# 配置文件: demo_mom_1d.yml
+# 创建时间: 2026-03-18
+# 版本: v1.0.0
+
+# ==================== 基础配置 ====================
+basic:
+  # 策略信息
+  strategy_name: "demo_momentum"
+  strategy_version: "v1.0"
+  description: "A股日频动量策略演示"
+  
+  # 运行信息
+  run_mode: "backtest"
+  run_id: "auto_generated"  # 自动生成: YYYYMMDD_HHMMSS_cn_stock_1d_mom_v1
+  
+  # 日志配置
+  log_level: "INFO"
+  log_file: "logs/backtest.log"
+
+# ==================== 市场配置 ====================
+market:
+  # 市场类型
+  market_type: "cn_stock"  # A股市场
+  exchange: "SSE,SZSE"     # 上交所、深交所
+  
+  # 交易品种
+  instrument_type: "stock"
+  universe: "HS300"        # 沪深300成分股
+  
+  # 频率配置
+  frequency: "1d"          # 日频数据
+  trading_calendar: "SSE"  # 上交所交易日历
+
+# ==================== 时间范围 ====================
+time:
+  # 回测时间范围（最近3年）
+  start_date: "2023-01-01"
+  end_date: "2026-03-18"
+  
+  # 数据准备时间（用于计算指标）
+  warmup_period: 60        # 60个交易日预热期
+  
+  # 交易时间
+  trade_time: "09:30-11:30,13:00-15:00"
+
+# ==================== 数据源配置 ====================
+data_source:
+  # 主要数据源
+  primary: "ricequant"
+  fallback: "baostock"
+  
+  # 数据字段
+  price_fields: ["open", "high", "low", "close", "volume", "amount"]
+  adjust_fields: ["pre_close", "adj_factor"]
+  
+  # 财务数据（如果可用）
+  financial_fields: ["pe_ratio", "pb_ratio", "roe", "net_profit"]
+  
+  # 数据质量要求
+  data_quality:
+    completeness: 0.95      # 数据完整度95%
+    price_tolerance: 0.001  # 价格误差容忍0.1%
+
+# ==================== 策略参数 ====================
+strategy:
+  # 动量策略参数
+  name: "momentum"
+  lookback_period: 20       # 20日动量
+  ranking_period: 5         # 每5个交易日排名一次
+  
+  # 选股规则
+  universe_size: 50         # 从300只中选50只
+  selection_method: "top_n" # 选择前N名
+  n_stocks: 10              # 持有10只股票
+  
+  # 信号计算
+  signal_type: "raw_return" # 原始收益率作为信号
+  normalization: "zscore"   # Z-score标准化
+  
+  # 过滤规则
+  filters:
+    - type: "liquidity"
+      min_volume: 1000000   # 最小成交量100万股
+    - type: "price"
+      min_price: 5.0        # 最低价格5元
+      max_price: 500.0      # 最高价格500元
+
+# ==================== 回测引擎配置 ====================
+backtest:
+  # 初始资金
+  initial_capital: 1000000.00  # 100万元
+  
+  # 调仓规则
+  rebalance_frequency: "monthly"  # 月度调仓
+  rebalance_day: -1               # 月末最后一个交易日
+  
+  # 仓位管理
+  position_sizing: "equal_weight"  # 等权重
+  max_position_pct: 0.10           # 单只股票最大仓位10%
+  max_total_pct: 0.80              # 总仓位最大80%
+  cash_reserve_pct: 0.20           # 现金保留20%
+  
+  # 交易限制
+  trade_limits:
+    min_trade_amount: 10000.00     # 最小交易金额1万元
+    min_trade_volume: 100          # 最小交易股数100股
+    max_trade_pct: 0.20            # 单次交易不超过持仓20%
+
+# ==================== 交易成本配置 ====================
+cost:
+  # 手续费
+  commission:
+    stock: 0.0003      # 佣金0.03%（单边）
+    etf: 0.0001        # ETF佣金0.01%
+    
+  # 印花税
+  stamp_duty:
+    stock: 0.0010      # 印花税0.1%（卖出）
+    etf: 0.0000        # ETF无印花税
+    
+  # 过户费
+  transfer_fee: 0.00002  # 过户费0.002%
+  
+  # 滑点
+  slippage:
+    stock: 0.0010      # 股票滑点0.1%
+    etf: 0.0005        # ETF滑点0.05%
+    
+  # 冲击成本（简化模型）
+  impact_cost: 0.0005  # 冲击成本0.05%
+
+# ==================== 执行配置 ====================
+execution:
+  # 撮合规则
+  matching:
+    price_type: "next_open"  # 使用下一交易日开盘价
+    volume_type: "full"      # 全量成交
+    
+  # 交易延迟
+  delay:
+    signal_to_order: "T+1"   # 信号到订单T+1
+    order_to_trade: "same_day" # 订单到交易当天
+    
+  # 价格限制
+  price_limits:
+    use_limit_price: false
+    limit_pct: 0.10          # 涨跌停限制10%
+
+# ==================== 风险控制 ====================
+risk:
+  # 止损规则
+  stop_loss:
+    enabled: true
+    type: "trailing"         # 移动止损
+    initial_stop: 0.08       # 初始止损8%
+    trailing_stop: 0.05      # 移动止损5%
+    
+  # 止盈规则
+  take_profit:
+    enabled: true
+    type: "dual_ma"          # 双均线出场
+    profit_threshold: 0.10   # 盈利10%后切换
+    fast_ma: 5               # 快线5日
+    slow_ma: 20              # 慢线20日
+    
+  # 风险限额
+  limits:
+    max_drawdown: 0.30       # 最大回撤30%
+    max_position_risk: 0.15  # 最大持仓风险15%
+    var_95: 0.05             # 95% VaR 5%
+
+# ==================== 输出配置 ====================
+output:
+  # 报告目录
+  report_dir: "reports/{run_id}"
+  
+  # 必须输出的文件（四件套）
+  required_files:
+    - "report.md"           # 详细报告
+    - "metrics.json"        # 指标数据
+    - "equity.png"          # 净值曲线
+    - "drawdown.png"        # 回撤曲线
+    - "monthly_heatmap.png" # 月度热图
+    
+  # 可选输出
+  optional_files:
+    - "trades.csv"          # 交易记录
+    - "positions.csv"       # 持仓记录
+    - "signals.csv"         # 信号记录
+    
+  # 报告内容
+  report_sections:
+    - "summary"             # 摘要
+    - "parameters"          # 参数
+    - "assumptions"         # 假设
+    - "results"             # 结果
+    - "analysis"            # 分析
+    - "conclusion"          # 结论
+    - "next_steps"          # 下一步
+
+# ==================== 性能指标 ====================
+metrics:
+  # 核心指标（必须计算）
+  required:
+    - "annual_return"       # 年化收益
+    - "max_drawdown"        # 最大回撤
+    - "sharpe_ratio"        # 夏普比率
+    - "win_rate"            # 胜率
+    - "turnover_rate"       # 换手率
+    - "cost_ratio"          # 手续费占比
+    
+  # 扩展指标
+  extended:
+    - "sortino_ratio"       # 索提诺比率
+    - "calmar_ratio"        # 卡尔玛比率
+    - "information_ratio"   # 信息比率
+    - "alpha"               # Alpha
+    - "beta"                # Beta
+    - "volatility"          # 波动率
+    
+  # 交易统计
+  trade_stats:
+    - "total_trades"        # 总交易次数
+    - "avg_trade_return"    # 平均交易收益
+    - "avg_holding_period"  # 平均持有期
+    - "max_consecutive_wins" # 最大连续盈利
+    - "max_consecutive_losses" # 最大连续亏损
+
+# ==================== 简化说明 ====================
+simplifications:
+  # 数据简化
+  data:
+    - "使用沪深300成分股作为股票池"
+    - "如Ricequant数据不可用，使用baostock作为备选"
+    - "财务数据可能简化处理"
+    
+  # 交易简化
+  trading:
+    - "使用next_open作为交易价格"
+    - "不考虑流动性限制"
+    - "不考虑市场冲击"
+    
+  # 风险简化
+  risk:
+    - "简化风险模型"
+    - "不考虑极端市场情况"
+    - "假设市场正常运作"
+
+# ==================== 验证信息 ====================
+validation:
+  # 配置验证
+  config_version: "1.0.0"
+  last_updated: "2026-03-18"
+  validated_by: "OpenClaw"
+  
+  # 兼容性
+  python_version: ">=3.10"
+  dependencies:
+    - "pandas>=2.0.0"
+    - "numpy>=1.24.0"
+    - "matplotlib>=3.7.0"
+    
+  # 测试状态
+  test_status: "pending"
+  test_script: "tests/test_demo_mom.py"
+
+# ==================== 备注 ====================
+notes: |
+  这是一个演示配置文件，用于验证"最小回测闭环"。
+  
+  简化点说明：
+  1. 数据源：优先使用Ricequant，备选baostock
+  2. 交易：使用next_open价格，全量成交
+  3. 风险：简化风险模型
+  
+  后续需要：
+  1. 完善数据质量检查
+  2. 添加更多风险控制
+  3. 优化交易成本模型
+  
+  配置文件遵循YAML格式，所有参数都有默认值。
